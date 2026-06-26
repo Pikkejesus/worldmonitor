@@ -1,0 +1,954 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Short Seller Intelligence System — Hedge Fund Research OS</title>
+    <meta
+      name="description"
+      content="An institutional-grade research operating system for discovering tomorrow's short opportunities before consensus. Macro scanner, sector ranking, smart-money tracking, short-candidate scoring, catalyst calendar, and risk dashboard."
+    />
+    <style>
+      :root {
+        --bg: #0e1013;
+        --bg-2: #15181c;
+        --panel: #1a1e23;
+        --panel-2: #20252b;
+        --border: rgba(255, 255, 255, 0.09);
+        --border-strong: rgba(255, 255, 255, 0.18);
+        --text: #e8eaed;
+        --text-dim: #9aa3ad;
+        --text-faint: #6b747e;
+        --accent: #d4af37; /* institutional gold */
+        --accent-2: #5b9dd9;
+        --red: #e5484d;
+        --red-bg: rgba(229, 72, 77, 0.12);
+        --amber: #e0a92e;
+        --amber-bg: rgba(224, 169, 46, 0.12);
+        --green: #46a758;
+        --green-bg: rgba(70, 167, 88, 0.12);
+        --radius: 12px;
+        --shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
+        --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+        --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      }
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: var(--sans);
+        line-height: 1.55;
+        font-size: 15px;
+        -webkit-font-smoothing: antialiased;
+      }
+      a { color: var(--accent-2); text-decoration: none; }
+      a:hover { text-decoration: underline; }
+
+      /* ---------- Layout ---------- */
+      .wrap { max-width: 1180px; margin: 0 auto; padding: 0 22px; }
+
+      header.topbar {
+        position: sticky;
+        top: 0;
+        z-index: 50;
+        background: rgba(14, 16, 19, 0.85);
+        backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--border);
+      }
+      .topbar-inner {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        height: 58px;
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 0 22px;
+      }
+      .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: 0.3px; white-space: nowrap; }
+      .brand .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px var(--accent); }
+      nav.tabs { display: flex; gap: 2px; overflow-x: auto; flex: 1; scrollbar-width: thin; }
+      nav.tabs a {
+        color: var(--text-dim);
+        font-size: 13px;
+        font-weight: 600;
+        padding: 8px 11px;
+        border-radius: 8px;
+        white-space: nowrap;
+      }
+      nav.tabs a:hover { background: var(--panel-2); color: var(--text); text-decoration: none; }
+      .btn {
+        appearance: none;
+        border: 1px solid var(--border-strong);
+        background: var(--panel-2);
+        color: var(--text);
+        font-family: var(--sans);
+        font-size: 13px;
+        font-weight: 600;
+        padding: 8px 14px;
+        border-radius: 8px;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background 0.15s, border-color 0.15s;
+      }
+      .btn:hover { background: var(--panel); border-color: var(--accent); }
+      .btn-accent { background: var(--accent); color: #1a1400; border-color: var(--accent); }
+      .btn-accent:hover { filter: brightness(1.08); }
+
+      /* ---------- Hero ---------- */
+      .hero {
+        padding: 64px 0 40px;
+        border-bottom: 1px solid var(--border);
+        background:
+          radial-gradient(900px 400px at 80% -10%, rgba(212, 175, 55, 0.10), transparent 60%),
+          radial-gradient(700px 360px at 0% 0%, rgba(91, 157, 217, 0.08), transparent 55%);
+      }
+      .kicker { color: var(--accent); font-weight: 700; letter-spacing: 2px; font-size: 12px; text-transform: uppercase; }
+      .hero h1 { font-size: clamp(30px, 5vw, 50px); line-height: 1.05; margin: 14px 0 16px; letter-spacing: -0.5px; }
+      .hero p.lead { font-size: 18px; color: var(--text-dim); max-width: 760px; margin: 0 0 26px; }
+      .hero-cta { display: flex; gap: 12px; flex-wrap: wrap; }
+      .stat-row { display: flex; gap: 28px; flex-wrap: wrap; margin-top: 38px; }
+      .stat { }
+      .stat .n { font-size: 30px; font-weight: 800; color: var(--accent); font-family: var(--mono); }
+      .stat .l { font-size: 12px; color: var(--text-faint); text-transform: uppercase; letter-spacing: 1px; }
+
+      /* ---------- Sections ---------- */
+      section { padding: 52px 0; border-bottom: 1px solid var(--border); }
+      .sec-head { margin-bottom: 26px; }
+      .sec-head .eyebrow { color: var(--text-faint); font-family: var(--mono); font-size: 12px; letter-spacing: 1px; }
+      .sec-head h2 { font-size: 27px; margin: 6px 0 8px; letter-spacing: -0.3px; }
+      .sec-head p { color: var(--text-dim); max-width: 820px; margin: 0; }
+
+      .grid { display: grid; gap: 16px; }
+      .grid-3 { grid-template-columns: repeat(3, 1fr); }
+      .grid-2 { grid-template-columns: repeat(2, 1fr); }
+      @media (max-width: 880px) { .grid-3, .grid-2 { grid-template-columns: 1fr; } }
+
+      .card {
+        background: linear-gradient(180deg, var(--panel), var(--bg-2));
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 20px;
+      }
+      .card h3 { margin: 0 0 8px; font-size: 17px; display: flex; align-items: center; gap: 9px; }
+      .card .tag { font-family: var(--mono); font-size: 11px; color: var(--accent); border: 1px solid rgba(212,175,55,0.4); border-radius: 6px; padding: 1px 6px; }
+      .card p { color: var(--text-dim); margin: 0 0 10px; font-size: 14px; }
+      .card ul { margin: 0; padding-left: 18px; color: var(--text-dim); font-size: 13.5px; }
+      .card ul li { margin: 3px 0; }
+
+      /* ---------- Tables ---------- */
+      table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+      th, td { text-align: left; padding: 9px 11px; border-bottom: 1px solid var(--border); }
+      th { color: var(--text-faint); font-size: 11px; text-transform: uppercase; letter-spacing: 0.6px; cursor: pointer; user-select: none; }
+      th[data-sort]:hover { color: var(--text); }
+      tbody tr:hover { background: rgba(255,255,255,0.025); }
+      .table-wrap { border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+      td.num, th.num { font-family: var(--mono); text-align: right; }
+
+      .score-pill { display: inline-block; min-width: 30px; text-align: center; font-family: var(--mono); font-weight: 700; padding: 2px 8px; border-radius: 6px; font-size: 12px; }
+      .s-hi { background: var(--red-bg); color: var(--red); }
+      .s-md { background: var(--amber-bg); color: var(--amber); }
+      .s-lo { background: var(--green-bg); color: var(--green); }
+
+      /* editable cells */
+      td[contenteditable] { outline: none; }
+      td[contenteditable]:focus { background: rgba(91,157,217,0.10); box-shadow: inset 0 0 0 1px var(--accent-2); }
+
+      /* ---------- Scorecard tool ---------- */
+      .tool { display: grid; grid-template-columns: 1fr 320px; gap: 20px; align-items: start; }
+      @media (max-width: 880px) { .tool { grid-template-columns: 1fr; } }
+      .signal-list { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 18px; }
+      @media (max-width: 620px) { .signal-list { grid-template-columns: 1fr; } }
+      .signal {
+        display: flex; align-items: flex-start; gap: 10px; padding: 9px 11px;
+        background: var(--bg-2); border: 1px solid var(--border); border-radius: 9px; cursor: pointer;
+        transition: border-color 0.15s, background 0.15s;
+      }
+      .signal:hover { border-color: var(--border-strong); }
+      .signal.on { border-color: var(--accent); background: rgba(212,175,55,0.07); }
+      .signal input { margin-top: 3px; accent-color: var(--accent); width: 15px; height: 15px; flex: none; }
+      .signal .txt { font-size: 13.5px; }
+      .signal .w { font-family: var(--mono); font-size: 11px; color: var(--text-faint); }
+
+      .gauge {
+        position: sticky; top: 74px;
+        background: linear-gradient(180deg, var(--panel), var(--bg-2));
+        border: 1px solid var(--border-strong); border-radius: var(--radius); padding: 22px; text-align: center;
+      }
+      .gauge .big { font-size: 64px; font-weight: 800; font-family: var(--mono); line-height: 1; }
+      .gauge .verdict { font-size: 17px; font-weight: 700; margin: 8px 0 4px; }
+      .gauge .sub { color: var(--text-dim); font-size: 13px; }
+      .bar { height: 12px; border-radius: 8px; background: var(--bg); overflow: hidden; margin: 16px 0 6px; border: 1px solid var(--border); }
+      .bar > div { height: 100%; width: 0; transition: width 0.35s ease; background: linear-gradient(90deg, var(--green), var(--amber), var(--red)); }
+      .gauge .scale { display: flex; justify-content: space-between; font-size: 10px; color: var(--text-faint); font-family: var(--mono); }
+
+      /* ---------- Risk dashboard meters ---------- */
+      .meter-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+      @media (max-width: 720px) { .meter-grid { grid-template-columns: 1fr; } }
+      .meter { background: var(--bg-2); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+      .meter label { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; margin-bottom: 8px; }
+      .meter label span.v { font-family: var(--mono); color: var(--accent); }
+      .meter input[type=range] { width: 100%; accent-color: var(--accent); }
+      .meter .hint { font-size: 11.5px; color: var(--text-faint); margin-top: 6px; }
+      .squeeze-callout { margin-top: 18px; padding: 14px 16px; border-radius: 10px; border: 1px solid var(--border-strong); font-size: 14px; }
+
+      /* ---------- Generic helpers ---------- */
+      .pill { display: inline-block; font-family: var(--mono); font-size: 11px; padding: 2px 8px; border-radius: 20px; border: 1px solid var(--border-strong); color: var(--text-dim); }
+      .checklist { list-style: none; padding: 0; margin: 0; }
+      .checklist li { display: flex; gap: 10px; align-items: flex-start; padding: 7px 0; border-bottom: 1px dashed var(--border); font-size: 14px; }
+      .checklist li::before { content: "▢"; color: var(--accent); font-size: 13px; line-height: 1.5; }
+      .muted { color: var(--text-faint); }
+      .callout { border-left: 3px solid var(--accent); background: var(--bg-2); padding: 14px 18px; border-radius: 0 10px 10px 0; margin: 16px 0; color: var(--text-dim); }
+      .two-col { columns: 2; column-gap: 32px; }
+      @media (max-width: 720px) { .two-col { columns: 1; } }
+      .field { display: block; margin-bottom: 12px; }
+      .field label { display: block; font-size: 12px; color: var(--text-faint); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+      .field input, .field textarea, .field select {
+        width: 100%; background: var(--bg-2); border: 1px solid var(--border); color: var(--text);
+        border-radius: 8px; padding: 8px 10px; font-family: var(--sans); font-size: 14px;
+      }
+      .field input:focus, .field textarea:focus { outline: none; border-color: var(--accent-2); }
+
+      footer.foot { padding: 40px 0 60px; color: var(--text-faint); font-size: 13px; }
+      .disclaimer { background: var(--bg-2); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; margin-top: 18px; font-size: 12.5px; color: var(--text-faint); }
+
+      /* ---------- Print / PDF ---------- */
+      @media print {
+        header.topbar, .hero-cta, .btn, nav.tabs { display: none !important; }
+        body { background: #fff; color: #111; font-size: 11px; }
+        section { padding: 18px 0; border-color: #ddd; break-inside: avoid; }
+        .card, .gauge, .meter, .table-wrap, .callout, .disclaimer { background: #fff !important; border-color: #ccc !important; color: #111 !important; box-shadow: none !important; }
+        .hero { background: #fff; padding: 20px 0; }
+        a { color: #111; }
+        .text-dim, .muted, p.lead, .sec-head p, .card p, .card ul { color: #333 !important; }
+        .gauge { position: static; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand"><span class="dot"></span> SHORT&nbsp;INTELLIGENCE&nbsp;OS</div>
+        <nav class="tabs">
+          <a href="#engines">Engines</a>
+          <a href="#macro">Macro</a>
+          <a href="#sectors">Sectors</a>
+          <a href="#smartmoney">Smart Money</a>
+          <a href="#scorecard">Scorecard</a>
+          <a href="#catalysts">Catalysts</a>
+          <a href="#risk">Risk</a>
+          <a href="#scenarios">Scenarios</a>
+          <a href="#valuation">Valuation</a>
+          <a href="#memo">IC Memo</a>
+        </nav>
+        <button class="btn btn-accent" onclick="window.print()">⬇ Export PDF</button>
+      </div>
+    </header>
+
+    <!-- ===================== HERO ===================== -->
+    <div class="hero">
+      <div class="wrap">
+        <div class="kicker">Hedge Fund Research Operating System</div>
+        <h1>Elite Institutional<br />Short Seller Intelligence</h1>
+        <p class="lead">
+          Find <em>tomorrow's</em> major short opportunities before Wall Street reaches consensus.
+          Markets don't collapse because companies are "bad" — they collapse when
+          <strong>expectations disconnect from reality</strong>. This is the operating system for
+          detecting that gap early, sizing it, and managing the risk of being early.
+        </p>
+        <div class="hero-cta">
+          <a class="btn btn-accent" href="#scorecard">Open Short Opportunity Scorecard</a>
+          <a class="btn" href="#macro">Run the Macro Scanner</a>
+          <button class="btn" onclick="window.print()">Save as PDF</button>
+        </div>
+        <div class="stat-row">
+          <div class="stat"><div class="n">6</div><div class="l">Core Engines</div></div>
+          <div class="stat"><div class="n">18</div><div class="l">Early-Warning Signals</div></div>
+          <div class="stat"><div class="n">11</div><div class="l">Analysis Modules</div></div>
+          <div class="stat"><div class="n">5</div><div class="l">Scenario Cases</div></div>
+          <div class="stat"><div class="n">0–100</div><div class="l">Conviction Score</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="wrap">
+      <!-- ===================== PHILOSOPHY ===================== -->
+      <section id="philosophy">
+        <div class="sec-head">
+          <div class="eyebrow">// investment philosophy</div>
+          <h2>Evidence over narrative. Probability over certainty.</h2>
+          <p>
+            The mission is not to identify companies that are already popular shorts — it is to
+            discover situations <em>before</em> consensus forms. Think like a multi-billion-dollar
+            long/short investment committee channeling Chanos, Block, Hindenburg, Muddy Waters,
+            Kerrisdale, Gotham City, Spruce Point, Iceberg, Scorpion, Markopolos and Burry — with
+            Howard Marks on risk, Druckenmiller on macro, and Soros on reflexivity.
+          </p>
+        </div>
+        <div class="grid grid-3">
+          <div class="card"><h3>Expectations excess</h3><p>Where is optimism priced as if it were certainty? The bigger the gap between the multiple and the durable cash flows, the larger the asymmetry.</p></div>
+          <div class="card"><h3>Deterioration beneath the surface</h3><p>Fundamentals weaken quarters before the narrative breaks. Inventory, receivables, FCF and guidance leak the truth first.</p></div>
+          <div class="card"><h3>Smart-money distribution</h3><p>Institutions reduce quietly. 13F drift, insider clusters, borrow tightening and options skew front-run the headline.</p></div>
+        </div>
+        <div class="callout">
+          <strong>Core principle.</strong> Always begin with the macro environment before any single name.
+          Distinguish verified facts from inference and speculation. Continuously challenge the thesis
+          and actively hunt for evidence that would prove it <em>wrong</em>.
+        </div>
+      </section>
+
+      <!-- ===================== ENGINES ===================== -->
+      <section id="engines">
+        <div class="sec-head">
+          <div class="eyebrow">// the six core engines</div>
+          <h2>The Research Pipeline</h2>
+          <p>Top-down funnel: rotate from market → sector → industry → name → trade. Each engine narrows the universe and raises the evidentiary bar.</p>
+        </div>
+        <div class="grid grid-3">
+          <div class="card">
+            <h3><span class="tag">01</span> Macro Scanner</h3>
+            <p>Detect where capital is rotating and which themes are weakening.</p>
+            <ul><li>Liquidity &amp; credit regime</li><li>Capital rotation map</li><li>Theme fatigue / reflexivity peaks</li></ul>
+          </div>
+          <div class="card">
+            <h3><span class="tag">02</span> Sector Scanner</h3>
+            <p>Rank every sector by deteriorating fundamentals and valuation risk.</p>
+            <ul><li>Valuation excess vs history</li><li>Earnings &amp; margin risk</li><li>Bear probability 1–10</li></ul>
+          </div>
+          <div class="card">
+            <h3><span class="tag">03</span> Smart Money Tracker</h3>
+            <p>Monitor institutional flows, insider transactions and activists.</p>
+            <ul><li>13F drift &amp; ownership trend</li><li>Insider cluster selling</li><li>Borrow cost / short interest</li></ul>
+          </div>
+          <div class="card">
+            <h3><span class="tag">04</span> Short Candidate Generator</h3>
+            <p>Produce a watchlist of names showing early-warning signals.</p>
+            <ul><li>18-signal screen</li><li>0–100 Opportunity Score</li><li>Pre-consensus ranking</li></ul>
+          </div>
+          <div class="card">
+            <h3><span class="tag">05</span> Catalyst Calendar</h3>
+            <p>Track events that could trigger a repricing.</p>
+            <ul><li>Earnings &amp; guidance</li><li>Debt maturities / refis</li><li>Lock-ups, litigation, regulatory</li></ul>
+          </div>
+          <div class="card">
+            <h3><span class="tag">06</span> Risk Dashboard</h3>
+            <p>Measure crowding, valuation, liquidity and sentiment.</p>
+            <ul><li>Crowded-short detection</li><li>Squeeze-risk gauge</li><li>Borrow &amp; liquidity stress</li></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== MACRO ===================== -->
+      <section id="macro">
+        <div class="sec-head">
+          <div class="eyebrow">// section 0 — macro opportunity scanner</div>
+          <h2>Macro Opportunity Scanner</h2>
+          <p>Never begin with a company. Begin with the market. Score each sector across the vulnerability dimensions, then rank. Click a column header to sort; double-click any cell to edit and make it your own live worksheet.</p>
+        </div>
+        <div class="callout" style="margin-top:0">
+          <strong>Dimensions scored (1–10 each):</strong> Valuation excess · Earnings risk · Credit deterioration · AI disruption · Demand destruction · Margin compression · Regulatory pressure · Geopolitical risk · Capex cycle · Insider selling · Institutional distribution · Excess optimism · Liquidity deterioration.
+        </div>
+        <div class="table-wrap">
+          <table id="macroTable">
+            <thead>
+              <tr>
+                <th data-sort="str">Sector</th>
+                <th class="num" data-sort="num">Valuation</th>
+                <th class="num" data-sort="num">Earnings Risk</th>
+                <th class="num" data-sort="num">Credit</th>
+                <th class="num" data-sort="num">AI Disruption</th>
+                <th class="num" data-sort="num">Margin</th>
+                <th class="num" data-sort="num">Bear Score</th>
+                <th data-sort="str">Horizon</th>
+              </tr>
+            </thead>
+            <tbody><!-- rows injected --></tbody>
+          </table>
+        </div>
+        <p class="muted" style="font-size:12.5px;margin-top:10px">
+          Seed values are illustrative placeholders for the framework — replace with your own desk's
+          marks. "Bear Score" auto-recomputes as the mean of the row when you edit cells.
+        </p>
+      </section>
+
+      <!-- ===================== SECTORS / INDUSTRY ===================== -->
+      <section id="sectors">
+        <div class="sec-head">
+          <div class="eyebrow">// section 1 — industry scanner</div>
+          <h2>Inside the Vulnerable Sector: Industry Triage</h2>
+          <p>Within each high-bear-score sector, hunt for the industries leaking first. Tick what applies — the more red flags cluster, the higher the priority for name-level work.</p>
+        </div>
+        <div class="grid grid-2">
+          <div class="card">
+            <h3>Demand &amp; pricing signals</h3>
+            <ul class="checklist">
+              <li>Slowing end-demand / decelerating bookings</li>
+              <li>Weak pricing power, rising discounting</li>
+              <li>Excess capacity coming online</li>
+              <li>Inventory build-up across the channel</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Structural &amp; competitive signals</h3>
+            <ul class="checklist">
+              <li>Margin pressure from input costs / mix</li>
+              <li>Credit deterioration &amp; widening spreads</li>
+              <li>Technology / AI disruption to the model</li>
+              <li>New entrants &amp; regulatory threats</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== SMART MONEY ===================== -->
+      <section id="smartmoney">
+        <div class="sec-head">
+          <div class="eyebrow">// section 5 — smart money intelligence</div>
+          <h2>Smart Money Tracker</h2>
+          <p>Determine whether sophisticated investors are quietly positioning before the broader market recognizes the risk.</p>
+        </div>
+        <div class="grid grid-3">
+          <div class="card"><h3>Ownership &amp; flows</h3><ul><li>Institutional ownership trend</li><li>13F additions vs reductions</li><li>Concentration of holders</li><li>Dark-pool prints (when available)</li></ul></div>
+          <div class="card"><h3>Insider &amp; activist</h3><ul><li>Insider cluster selling</li><li>10b5-1 plan changes</li><li>Activist short reports</li><li>Management share pledges</li></ul></div>
+          <div class="card"><h3>Positioning &amp; borrow</h3><ul><li>Short interest &amp; days-to-cover</li><li>Cost to borrow / utilization</li><li>Options skew &amp; put flow</li><li>CDS / credit signal</li></ul></div>
+        </div>
+      </section>
+
+      <!-- ===================== SCORECARD ===================== -->
+      <section id="scorecard">
+        <div class="sec-head">
+          <div class="eyebrow">// section 2 — short candidate generator</div>
+          <h2>Short Opportunity Scorecard</h2>
+          <p>Instead of screening by <em>current</em> short interest, generate candidates from combinations of early-warning signals. Tick what the evidence supports — the score updates live (0–100, signal-weighted).</p>
+        </div>
+        <div class="tool">
+          <div>
+            <div class="signal-list" id="signalList"><!-- injected --></div>
+          </div>
+          <div class="gauge">
+            <div class="big" id="scoreNum" style="color:var(--green)">0</div>
+            <div class="verdict" id="verdict">Insufficient signal</div>
+            <div class="sub" id="verdictSub">Tick the signals supported by evidence.</div>
+            <div class="bar"><div id="scoreBar"></div></div>
+            <div class="scale"><span>0</span><span>40</span><span>65</span><span>100</span></div>
+            <button class="btn" style="margin-top:16px;width:100%" id="resetScore">Reset</button>
+          </div>
+        </div>
+        <div class="callout">
+          <strong>Reading the score.</strong>
+          <strong style="color:var(--green)">0–39 Avoid / Watch</strong> — thin evidence, likely a value trap. ·
+          <strong style="color:var(--amber)">40–64 Watchlist</strong> — building a case, needs a catalyst. ·
+          <strong style="color:var(--red)">65–100 Short candidate</strong> — multiple independent red flags; advance to full investigation.
+        </div>
+      </section>
+
+      <!-- ===================== COMPANY INVESTIGATION ===================== -->
+      <section id="investigation">
+        <div class="sec-head">
+          <div class="eyebrow">// section 3 — company investigation</div>
+          <h2>Company Investigation Dossier</h2>
+          <p>Once a name clears the scorecard, build the full forensic file. Verified facts only — separate inference and speculation explicitly.</p>
+        </div>
+        <div class="grid grid-2">
+          <div class="card">
+            <h3>Business &amp; financials</h3>
+            <ul class="checklist">
+              <li>Business model &amp; unit economics</li>
+              <li>Revenue quality &amp; recognition</li>
+              <li>Gross / operating / FCF margins</li>
+              <li>Cash flow vs reported earnings</li>
+              <li>Capital allocation &amp; ROIC</li>
+              <li>Competitive moat &amp; geographic exposure</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Forensic &amp; red flags</h3>
+            <ul class="checklist">
+              <li>Receivables / DSO vs revenue</li>
+              <li>Inventory vs sales &amp; obsolescence</li>
+              <li>Capitalized vs expensed costs</li>
+              <li>Related-party transactions</li>
+              <li>Auditor changes / restatements</li>
+              <li>Debt profile &amp; maturity wall</li>
+            </ul>
+          </div>
+        </div>
+        <div class="callout">
+          <strong>Section 4 — Historical short-seller intelligence.</strong> Pull every prior activist report
+          on the name or close comps: thesis, evidence, outcome, accuracy, market reaction, lessons.
+          Compare conclusions <em>across</em> firms rather than trusting a single report.
+        </div>
+      </section>
+
+      <!-- ===================== CATALYSTS ===================== -->
+      <section id="catalysts">
+        <div class="sec-head">
+          <div class="eyebrow">// section 6 — catalyst analysis</div>
+          <h2>Catalyst Calendar</h2>
+          <p>Professional short sellers wait for catalysts. Log each event with probability, timing and expected impact. Double-click cells to edit; add rows as needed.</p>
+        </div>
+        <div class="table-wrap">
+          <table id="catalystTable">
+            <thead>
+              <tr>
+                <th data-sort="str">Catalyst</th>
+                <th data-sort="str">Type</th>
+                <th data-sort="str">Window</th>
+                <th class="num" data-sort="num">Prob %</th>
+                <th data-sort="str">Expected Impact</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td contenteditable>Q-print &amp; guidance cut</td><td contenteditable>Earnings</td><td contenteditable>Next 1 qtr</td><td class="num" contenteditable>55</td><td contenteditable>High / negative</td></tr>
+              <tr><td contenteditable>Debt maturity / refi at higher rate</td><td contenteditable>Credit</td><td contenteditable>6–18 mo</td><td class="num" contenteditable>40</td><td contenteditable>High</td></tr>
+              <tr><td contenteditable>Lock-up expiration</td><td contenteditable>Supply</td><td contenteditable>Dated</td><td class="num" contenteditable>90</td><td contenteditable>Medium</td></tr>
+              <tr><td contenteditable>Regulatory / litigation ruling</td><td contenteditable>Legal</td><td contenteditable>Unknown</td><td class="num" contenteditable>30</td><td contenteditable>High / binary</td></tr>
+              <tr><td contenteditable>Credit-rating downgrade</td><td contenteditable>Credit</td><td contenteditable>3–9 mo</td><td class="num" contenteditable>35</td><td contenteditable>Medium</td></tr>
+              <tr><td contenteditable>Key customer loss / management exit</td><td contenteditable>Idiosyncratic</td><td contenteditable>Unknown</td><td class="num" contenteditable>25</td><td contenteditable>Medium</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <button class="btn" style="margin-top:12px" id="addCatalyst">+ Add catalyst row</button>
+      </section>
+
+      <!-- ===================== RISK DASHBOARD ===================== -->
+      <section id="risk">
+        <div class="sec-head">
+          <div class="eyebrow">// risk dashboard</div>
+          <h2>Crowding &amp; Squeeze-Risk Dashboard</h2>
+          <p>Even a correct thesis can be ruined by a short squeeze or a crowded trade. Set each dial to read the live squeeze-risk verdict before sizing.</p>
+        </div>
+        <div class="grid grid-2">
+          <div class="meter-grid">
+            <div class="meter">
+              <label>Short interest (% float) <span class="v" id="vSI">15%</span></label>
+              <input type="range" min="0" max="50" value="15" id="rSI" />
+              <div class="hint">&gt;20% of float = crowding risk</div>
+            </div>
+            <div class="meter">
+              <label>Days to cover <span class="v" id="vDTC">3.0</span></label>
+              <input type="range" min="0" max="15" step="0.5" value="3" id="rDTC" />
+              <div class="hint">&gt;5 days = hard to exit on a pop</div>
+            </div>
+            <div class="meter">
+              <label>Cost to borrow (APR) <span class="v" id="vBorrow">2%</span></label>
+              <input type="range" min="0" max="100" value="2" id="rBorrow" />
+              <div class="hint">High borrow = consensus already short</div>
+            </div>
+            <div class="meter">
+              <label>Float liquidity <span class="v" id="vLiq">High</span></label>
+              <input type="range" min="0" max="2" value="2" id="rLiq" />
+              <div class="hint">Thin float amplifies squeezes</div>
+            </div>
+            <div class="meter">
+              <label>Retail / momentum interest <span class="v" id="vRetail">Low</span></label>
+              <input type="range" min="0" max="2" value="0" id="rRetail" />
+              <div class="hint">Meme dynamics override fundamentals short-term</div>
+            </div>
+            <div class="meter">
+              <label>Insider buying pressure <span class="v" id="vInsider">None</span></label>
+              <input type="range" min="0" max="2" value="0" id="rInsider" />
+              <div class="hint">Insider buys can spark a squeeze</div>
+            </div>
+          </div>
+          <div>
+            <div class="gauge" style="position:static">
+              <div class="sub" style="text-transform:uppercase;letter-spacing:1px;font-size:11px;color:var(--text-faint)">Squeeze Risk</div>
+              <div class="big" id="squeezeNum" style="color:var(--green)">Low</div>
+              <div class="bar"><div id="squeezeBar"></div></div>
+              <div class="scale"><span>Safe</span><span>Caution</span><span>Danger</span></div>
+            </div>
+            <div class="squeeze-callout" id="squeezeAdvice">
+              Conditions support a clean short — borrow is cheap, float is liquid, no obvious squeeze fuel. Size to thesis conviction.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== SCENARIOS ===================== -->
+      <section id="scenarios">
+        <div class="sec-head">
+          <div class="eyebrow">// section 7 — scenario analysis</div>
+          <h2>Probability-Weighted Scenarios</h2>
+          <p>Construct five cases, assign probabilities and an estimated price outcome. The expected value updates live. Probabilities should sum to 100%.</p>
+        </div>
+        <div class="table-wrap">
+          <table id="scenarioTable">
+            <thead>
+              <tr><th>Case</th><th class="num">Probability %</th><th class="num">Price Target / Return %</th><th class="num">Weighted</th></tr>
+            </thead>
+            <tbody>
+              <tr data-case><td>Bull (thesis wrong)</td><td class="num" contenteditable>15</td><td class="num" contenteditable>25</td><td class="num w-out">—</td></tr>
+              <tr data-case><td>Base</td><td class="num" contenteditable>35</td><td class="num" contenteditable>-15</td><td class="num w-out">—</td></tr>
+              <tr data-case><td>Bear</td><td class="num" contenteditable>30</td><td class="num" contenteditable>-40</td><td class="num w-out">—</td></tr>
+              <tr data-case><td>Worst</td><td class="num" contenteditable>15</td><td class="num" contenteditable>-70</td><td class="num w-out">—</td></tr>
+              <tr data-case><td>Black swan</td><td class="num" contenteditable>5</td><td class="num" contenteditable>-95</td><td class="num w-out">—</td></tr>
+            </tbody>
+            <tfoot>
+              <tr style="font-weight:700">
+                <td>Expected return</td>
+                <td class="num" id="probSum">—</td>
+                <td></td>
+                <td class="num" id="evOut" style="color:var(--accent)">—</td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <p class="muted" id="probWarn" style="font-size:12.5px;margin-top:10px"></p>
+      </section>
+
+      <!-- ===================== VALUATION ===================== -->
+      <section id="valuation">
+        <div class="sec-head">
+          <div class="eyebrow">// section 8 — valuation stress test</div>
+          <h2>Valuation Stress Test</h2>
+          <p>Calculate downside if the multiple reverts to a historical / peer norm. A quick EV/Sales or P/E re-rating estimate — the heart of most short theses.</p>
+        </div>
+        <div class="tool">
+          <div class="card">
+            <div class="grid grid-2">
+              <div class="field"><label>Current price</label><input type="number" id="vPrice" value="100" /></div>
+              <div class="field"><label>Current multiple (e.g. EV/Sales or P/E)</label><input type="number" id="vCur" value="12" /></div>
+              <div class="field"><label>Normalized / peer multiple</label><input type="number" id="vNorm" value="5" /></div>
+              <div class="field"><label>Fundamental haircut % (growth/margin reset)</label><input type="number" id="vHair" value="20" /></div>
+            </div>
+            <p class="muted" style="font-size:12.5px;margin:0">
+              Fair value = Price × (Normalized ÷ Current) × (1 − haircut). The haircut captures
+              estimates coming down at the same time the multiple compresses — the classic
+              "double whammy" that drives the biggest short returns.
+            </p>
+          </div>
+          <div class="gauge" style="position:static">
+            <div class="sub" style="text-transform:uppercase;letter-spacing:1px;font-size:11px;color:var(--text-faint)">Implied fair value</div>
+            <div class="big" id="fvOut" style="font-size:44px;color:var(--accent)">$42</div>
+            <div class="verdict" id="dsOut" style="color:var(--red)">−58% downside</div>
+            <div class="sub">vs current price</div>
+          </div>
+        </div>
+        <div class="callout">
+          Triangulate with the full stack: <strong>DCF · EV/EBITDA · EV/Sales · P/E · PEG · P/B · ROIC · FCF yield.</strong>
+          The thesis is strongest when multiple methods converge on the same downside.
+        </div>
+      </section>
+
+      <!-- ===================== IC MEMO ===================== -->
+      <section id="memo">
+        <div class="sec-head">
+          <div class="eyebrow">// section 9–10 — investment committee memo &amp; trade construction</div>
+          <h2>Investment Committee Memo</h2>
+          <p>The one-page decision document. Fill it in, then export the whole page to PDF for the committee.</p>
+        </div>
+        <div class="grid grid-2">
+          <div class="card">
+            <div class="field"><label>Ticker / Company</label><input id="m1" placeholder="e.g. EXMPL — Example Corp" /></div>
+            <div class="field"><label>Bear thesis (one sentence)</label><textarea id="m2" rows="2" placeholder="Expectations of X are disconnected from deteriorating Y…"></textarea></div>
+            <div class="field"><label>Key evidence (verified)</label><textarea id="m3" rows="3"></textarea></div>
+            <div class="field"><label>What would invalidate the thesis</label><textarea id="m4" rows="2"></textarea></div>
+          </div>
+          <div class="card">
+            <div class="field"><label>Bull thesis / steel-man</label><textarea id="m5" rows="2"></textarea></div>
+            <div class="field"><label>Primary catalysts &amp; timing</label><textarea id="m6" rows="2"></textarea></div>
+            <div class="field"><label>Conviction level</label>
+              <select id="m7"><option>Strong Short</option><option selected>Moderate Short</option><option>Watchlist</option><option>Avoid</option><option>Potential Long</option></select>
+            </div>
+            <div class="field"><label>Confidence score (0–100)</label><input type="number" id="m8" min="0" max="100" value="60" /></div>
+          </div>
+        </div>
+
+        <h3 style="margin:30px 0 14px;font-size:19px">Trade Construction Menu</h3>
+        <div class="grid grid-3">
+          <div class="card"><h3>Aggressive Short</h3><ul><li>Full size, outright</li><li>Tight thesis-break stop</li><li>Highest conviction + catalyst</li></ul></div>
+          <div class="card"><h3>Moderate Short</h3><ul><li>Half size, scale in</li><li>Wider stop on squeeze risk</li><li>Add on catalyst confirmation</li></ul></div>
+          <div class="card"><h3>Pair Trade</h3><ul><li>Short the laggard vs long the leader</li><li>Sector-neutral, lower beta</li><li>Isolates idiosyncratic edge</li></ul></div>
+          <div class="card"><h3>Relative Value</h3><ul><li>Capital-structure / cross-asset</li><li>Equity vs credit (CDS / bonds)</li><li>Lower squeeze exposure</li></ul></div>
+          <div class="card"><h3>Event-Driven</h3><ul><li>Put spreads around a dated catalyst</li><li>Defined risk, leveraged payoff</li><li>Decays if catalyst slips</li></ul></div>
+          <div class="card"><h3>Watchlist</h3><ul><li>No position yet</li><li>Alert on catalyst / signal change</li><li>Re-score on each new filing</li></ul></div>
+        </div>
+        <div class="callout">
+          For each trade specify: <strong>entry · position sizing · risk management · stop-loss logic ·
+          profit targets · time horizon · expected volatility · risk/reward.</strong>
+        </div>
+      </section>
+
+      <!-- ===================== MONITORING ===================== -->
+      <section id="monitoring">
+        <div class="sec-head">
+          <div class="eyebrow">// section 11 — continuous monitoring</div>
+          <h2>Live Monitoring Checklist</h2>
+          <p>Track what strengthens or weakens the thesis after the position is on.</p>
+        </div>
+        <ul class="checklist two-col">
+          <li>Earnings &amp; estimate revisions</li>
+          <li>Insider transactions</li>
+          <li>Institutional ownership changes</li>
+          <li>Credit spreads &amp; CDS</li>
+          <li>Analyst rating revisions</li>
+          <li>Relative strength vs sector</li>
+          <li>Momentum deterioration</li>
+          <li>Options flow &amp; skew</li>
+          <li>Borrow cost &amp; utilization</li>
+          <li>Short-interest changes</li>
+          <li>News sentiment shift</li>
+          <li>Regulatory developments</li>
+          <li>Macro / liquidity indicators</li>
+          <li>Management commentary tone</li>
+        </ul>
+      </section>
+
+      <!-- ===================== FINAL OUTPUT ===================== -->
+      <section id="final">
+        <div class="sec-head">
+          <div class="eyebrow">// final output</div>
+          <h2>Decision Output</h2>
+        </div>
+        <div class="grid grid-3">
+          <div class="card"><h3>Executive summary</h3><p>One page: thesis, evidence, conviction, recommended action.</p></div>
+          <div class="card"><h3>Highest-conviction insights</h3><p>The 2–3 facts that, if true, force the re-rating.</p></div>
+          <div class="card"><h3>Top risks &amp; catalysts</h3><p>What kills the trade; what triggers the win.</p></div>
+        </div>
+        <div class="callout" style="margin-top:18px">
+          <strong>IC Recommendation set:</strong>
+          <span class="pill" style="color:var(--red);border-color:var(--red)">Strong Short</span>
+          <span class="pill" style="color:var(--amber);border-color:var(--amber)">Moderate Short</span>
+          <span class="pill">Watchlist</span>
+          <span class="pill">Avoid</span>
+          <span class="pill" style="color:var(--green);border-color:var(--green)">Potential Long (bear thesis unsupported)</span>
+        </div>
+      </section>
+
+      <footer class="foot">
+        <div>Short Seller Intelligence System · Hedge Fund Research OS · self-contained, no external dependencies.</div>
+        <div class="disclaimer">
+          <strong>Disclaimer.</strong> This document is an analytical framework and decision-support
+          template for educational and research purposes only. It contains no real-time market data,
+          no specific buy/sell recommendations, and the seed values shown are illustrative placeholders.
+          Nothing here is investment advice. Short selling carries unlimited loss potential and squeeze
+          risk. Conduct your own due diligence using primary sources (regulatory filings, transcripts,
+          investor materials) and consult a licensed professional before trading.
+        </div>
+      </footer>
+    </div>
+
+    <script>
+      // ---------- Macro sector seed data (illustrative placeholders) ----------
+      const macroSeed = [
+        ["Software / SaaS (high-multiple)", 9, 8, 5, 7, 7, "6–18 mo"],
+        ["Generative-AI infrastructure", 9, 7, 4, 3, 6, "12–24 mo"],
+        ["Commercial real estate (office)", 7, 8, 9, 2, 7, "0–12 mo"],
+        ["Regional banks", 6, 7, 8, 4, 6, "0–12 mo"],
+        ["Consumer discretionary (BNPL/retail)", 7, 8, 7, 5, 7, "0–12 mo"],
+        ["EV / clean-energy growth", 8, 8, 6, 5, 8, "6–18 mo"],
+        ["Biotech (pre-revenue)", 8, 7, 6, 4, 5, "6–24 mo"],
+        ["Semiconductors (cyclical peak)", 7, 7, 4, 5, 6, "6–18 mo"],
+        ["Private-credit / BDCs", 6, 7, 8, 3, 5, "6–24 mo"],
+        ["Crypto-adjacent equities", 9, 8, 6, 4, 6, "0–12 mo"],
+        ["Meme / retail-momentum names", 9, 7, 5, 4, 5, "0–6 mo"],
+        ["Legacy media / linear TV", 6, 7, 6, 8, 8, "12–36 mo"],
+        ["Discount / dollar retail", 5, 7, 6, 5, 8, "0–12 mo"],
+        ["Trucking / freight", 5, 7, 6, 4, 7, "0–12 mo"],
+        ["Homebuilders (rate-sensitive)", 7, 7, 6, 2, 6, "6–18 mo"],
+        ["Industrials (late-cycle)", 6, 6, 5, 4, 6, "6–18 mo"],
+        ["Travel / leisure (post-boom)", 6, 6, 5, 3, 6, "6–18 mo"],
+        ["Telecom (high-leverage)", 4, 6, 8, 5, 5, "12–24 mo"],
+        ["Insurance (reserve risk)", 5, 6, 6, 3, 5, "12–36 mo"],
+        ["Chinese ADRs (governance)", 8, 7, 7, 4, 6, "0–24 mo"],
+      ];
+      function scoreClass(n) { return n >= 7 ? "s-hi" : n >= 5 ? "s-md" : "s-lo"; }
+      function renderMacro() {
+        const tb = document.querySelector("#macroTable tbody");
+        tb.innerHTML = "";
+        macroSeed.forEach((r) => {
+          const [name, val, ear, cred, ai, mar, hz] = r;
+          const bear = ((val + ear + cred + ai + mar) / 5).toFixed(1);
+          const tr = document.createElement("tr");
+          tr.innerHTML =
+            `<td contenteditable>${name}</td>` +
+            [val, ear, cred, ai, mar].map((v) => `<td class="num" contenteditable>${v}</td>`).join("") +
+            `<td class="num"><span class="score-pill ${scoreClass(bear)}" data-bear>${bear}</span></td>` +
+            `<td contenteditable>${hz}</td>`;
+          tb.appendChild(tr);
+        });
+      }
+      function recomputeBear(tr) {
+        const cells = [...tr.querySelectorAll("td.num[contenteditable]")];
+        const nums = cells.map((c) => parseFloat(c.textContent) || 0);
+        if (!nums.length) return;
+        const mean = (nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(1);
+        const pill = tr.querySelector("[data-bear]");
+        if (pill) { pill.textContent = mean; pill.className = "score-pill " + scoreClass(parseFloat(mean)); }
+      }
+      renderMacro();
+      document.querySelector("#macroTable tbody").addEventListener("input", (e) => {
+        const tr = e.target.closest("tr");
+        if (tr) recomputeBear(tr);
+      });
+
+      // ---------- Generic sortable tables ----------
+      document.querySelectorAll("table").forEach((table) => {
+        table.querySelectorAll("th[data-sort]").forEach((th, idx) => {
+          th.addEventListener("click", () => {
+            const type = th.dataset.sort;
+            const tb = table.querySelector("tbody");
+            const rows = [...tb.querySelectorAll("tr")];
+            const asc = th.dataset.dir !== "asc";
+            th.dataset.dir = asc ? "asc" : "desc";
+            rows.sort((a, b) => {
+              let x = a.children[idx].textContent.trim();
+              let y = b.children[idx].textContent.trim();
+              if (type === "num") { x = parseFloat(x) || 0; y = parseFloat(y) || 0; return asc ? x - y : y - x; }
+              return asc ? x.localeCompare(y) : y.localeCompare(x);
+            });
+            rows.forEach((r) => tb.appendChild(r));
+          });
+        });
+      });
+
+      // ---------- Short Opportunity Scorecard ----------
+      const signals = [
+        ["Revenue growth slowing", 6],
+        ["Margins compressing", 7],
+        ["Inventory growing faster than sales", 7],
+        ["Receivables growing faster than revenue", 7],
+        ["Declining free cash flow", 8],
+        ["Rising leverage / refi wall", 7],
+        ["Insider cluster selling", 6],
+        ["Weak / withdrawn guidance", 6],
+        ["Institutional distribution (13F)", 5],
+        ["Customer concentration", 5],
+        ["Supplier concentration", 4],
+        ["Ongoing dilution", 5],
+        ["Aggressive / serial acquisitions", 6],
+        ["Accounting concerns / restatement", 9],
+        ["Weak governance", 6],
+        ["Promotional management", 5],
+        ["AI / tech disruption to model", 6],
+        ["Regulatory / legal exposure", 6],
+      ];
+      const maxW = signals.reduce((a, s) => a + s[1], 0);
+      const sl = document.getElementById("signalList");
+      signals.forEach(([txt, w], i) => {
+        const lab = document.createElement("label");
+        lab.className = "signal";
+        lab.innerHTML = `<input type="checkbox" data-w="${w}" /><span><span class="txt">${txt}</span> <span class="w">+${w}</span></span>`;
+        sl.appendChild(lab);
+      });
+      function updateScore() {
+        let raw = 0;
+        sl.querySelectorAll("input").forEach((cb) => {
+          cb.closest(".signal").classList.toggle("on", cb.checked);
+          if (cb.checked) raw += parseInt(cb.dataset.w);
+        });
+        const score = Math.round((raw / maxW) * 100);
+        const num = document.getElementById("scoreNum");
+        const bar = document.getElementById("scoreBar");
+        const verdict = document.getElementById("verdict");
+        const sub = document.getElementById("verdictSub");
+        num.textContent = score;
+        bar.style.width = score + "%";
+        let color, v, s;
+        if (score >= 65) { color = "var(--red)"; v = "Short candidate"; s = "Multiple independent red flags — advance to full investigation."; }
+        else if (score >= 40) { color = "var(--amber)"; v = "Watchlist"; s = "A case is building — needs a catalyst to act."; }
+        else if (score > 0) { color = "var(--green)"; v = "Avoid / watch"; s = "Thin evidence so far — keep monitoring."; }
+        else { color = "var(--green)"; v = "Insufficient signal"; s = "Tick the signals supported by evidence."; }
+        num.style.color = color; verdict.textContent = v; sub.textContent = s;
+      }
+      sl.addEventListener("change", updateScore);
+      document.getElementById("resetScore").addEventListener("click", () => {
+        sl.querySelectorAll("input").forEach((cb) => (cb.checked = false));
+        updateScore();
+      });
+      updateScore();
+
+      // ---------- Catalyst add-row ----------
+      document.getElementById("addCatalyst").addEventListener("click", () => {
+        const tb = document.querySelector("#catalystTable tbody");
+        const tr = document.createElement("tr");
+        tr.innerHTML =
+          '<td contenteditable>New catalyst</td><td contenteditable>Type</td><td contenteditable>Window</td><td class="num" contenteditable>50</td><td contenteditable>Impact</td>';
+        tb.appendChild(tr);
+      });
+
+      // ---------- Risk / squeeze dashboard ----------
+      const lvl = ["Low", "Medium", "High"];
+      const liqLvl = ["Thin", "Moderate", "High"];
+      function updateSqueeze() {
+        const si = +document.getElementById("rSI").value;
+        const dtc = +document.getElementById("rDTC").value;
+        const borrow = +document.getElementById("rBorrow").value;
+        const liq = +document.getElementById("rLiq").value;
+        const retail = +document.getElementById("rRetail").value;
+        const insider = +document.getElementById("rInsider").value;
+        document.getElementById("vSI").textContent = si + "%";
+        document.getElementById("vDTC").textContent = dtc.toFixed(1);
+        document.getElementById("vBorrow").textContent = borrow + "%";
+        document.getElementById("vLiq").textContent = liqLvl[liq];
+        document.getElementById("vRetail").textContent = lvl[retail];
+        document.getElementById("vInsider").textContent = ["None", "Some", "Heavy"][insider];
+        // weighted squeeze risk 0..100
+        let r = 0;
+        r += Math.min(si / 50, 1) * 26;          // short interest
+        r += Math.min(dtc / 12, 1) * 22;         // days to cover
+        r += Math.min(borrow / 80, 1) * 16;      // borrow cost (crowding proxy)
+        r += (2 - liq) / 2 * 14;                 // thin float
+        r += retail / 2 * 14;                    // retail momentum
+        r += insider / 2 * 8;                    // insider buying
+        r = Math.round(r);
+        const bar = document.getElementById("squeezeBar");
+        const num = document.getElementById("squeezeNum");
+        const advice = document.getElementById("squeezeAdvice");
+        bar.style.width = r + "%";
+        let color, label, msg;
+        if (r >= 60) { color = "var(--red)"; label = "High"; msg = "Crowded short / squeeze fuel present. Consider expressing via defined-risk options (put spreads), smaller size, or a pair trade instead of an outright short."; }
+        else if (r >= 35) { color = "var(--amber)"; label = "Medium"; msg = "Some crowding. Use wider stops, scale in, and watch borrow & retail flow closely. Avoid maxing size into a known catalyst."; }
+        else { color = "var(--green)"; label = "Low"; msg = "Conditions support a clean short — borrow is reasonable, float is liquid, limited squeeze fuel. Size to thesis conviction."; }
+        bar.style.background = color;
+        num.textContent = label; num.style.color = color;
+        advice.textContent = msg;
+        advice.style.borderColor = color;
+      }
+      ["rSI", "rDTC", "rBorrow", "rLiq", "rRetail", "rInsider"].forEach((id) =>
+        document.getElementById(id).addEventListener("input", updateSqueeze)
+      );
+      updateSqueeze();
+
+      // ---------- Scenario EV ----------
+      function updateScenario() {
+        const rows = document.querySelectorAll("#scenarioTable tr[data-case]");
+        let probSum = 0, ev = 0;
+        rows.forEach((tr) => {
+          const p = parseFloat(tr.children[1].textContent) || 0;
+          const ret = parseFloat(tr.children[2].textContent) || 0;
+          const w = (p / 100) * ret;
+          tr.querySelector(".w-out").textContent = w.toFixed(1) + "%";
+          probSum += p; ev += w;
+        });
+        document.getElementById("probSum").textContent = probSum + "%";
+        document.getElementById("evOut").textContent = ev.toFixed(1) + "%";
+        const warn = document.getElementById("probWarn");
+        if (Math.abs(probSum - 100) > 0.5) { warn.textContent = `⚠ Probabilities sum to ${probSum}% — adjust so the five cases total 100%.`; warn.style.color = "var(--amber)"; }
+        else { warn.textContent = "✓ Probabilities sum to 100%."; warn.style.color = "var(--green)"; }
+      }
+      document.getElementById("scenarioTable").addEventListener("input", updateScenario);
+      updateScenario();
+
+      // ---------- Valuation stress test ----------
+      function updateVal() {
+        const price = parseFloat(document.getElementById("vPrice").value) || 0;
+        const cur = parseFloat(document.getElementById("vCur").value) || 1;
+        const norm = parseFloat(document.getElementById("vNorm").value) || 0;
+        const hair = (parseFloat(document.getElementById("vHair").value) || 0) / 100;
+        const fv = price * (norm / cur) * (1 - hair);
+        const ds = price ? (fv / price - 1) * 100 : 0;
+        document.getElementById("fvOut").textContent = "$" + fv.toFixed(0);
+        const dsEl = document.getElementById("dsOut");
+        dsEl.textContent = (ds >= 0 ? "+" : "") + ds.toFixed(0) + (ds < 0 ? "% downside" : "% upside");
+        dsEl.style.color = ds < 0 ? "var(--red)" : "var(--green)";
+      }
+      ["vPrice", "vCur", "vNorm", "vHair"].forEach((id) =>
+        document.getElementById(id).addEventListener("input", updateVal)
+      );
+      updateVal();
+    </script>
+  </body>
+</html>
